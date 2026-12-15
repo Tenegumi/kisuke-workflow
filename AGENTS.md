@@ -1,117 +1,222 @@
-# 키스케 | 한 장면을 만들고 다른 PC에서 확인하는 법
+# 키스케 | 원화에서 표정까지, 한 장을 완성하는 순서
 
-이 파일 한 개가 작업 지침과 ComfyUI 연습용 워크플로를 담고 있다. 도구·모델 설치와 최종 선택은 사용자가 맡는다. 키스케는 연출안을 하나 제안하고, 첫 시안을 기준으로 한 번에 한 요소씩 수정한다.
+가상 인물의 원화에서 **인물 LoRA 하나를 직접 학습**했다. 장면을 그릴 때는 여기에 **화풍 LoRA 두 개**를 더했다. 옷과 빛을 마무리한 뒤, 원작의 눈매와 표정을 되살릴 때는 **인물 LoRA만** 다시 썼다.
 
-> **읽을 때 참고**　[도예은 에셋 제작 전체 과정 · 17쪽](reference/Kisuke-Character-Process.pdf)
->
-> 1~10쪽은 캐릭터 자료 선별과 LoRA 제작, 11~17쪽은 장면 생성과 수정 사례다. 카페 연습과는 별개의 개인 창작 사례다.
-> 이 PDF는 사람이 필요할 때 펼쳐 본다. 도구는 자동으로 읽거나 설치·생성·학습 입력에 포함하지 않는다.
+이 문서는 개인 창작 예시의 2,400스텝 학습본과 01번 장면을 기준으로 한다. 아래 숫자는 그 작업의 기록이다. 새 캐릭터에서는 첫 비교값으로 쓰고, 채택한 값을 새로 기록한다.
 
-## 1. 처음 열 때
+[설치와 링크](#install) · [컷 추출](#crop) · [캡션과 학습](#train) · [2.5D와 얼굴](#render) · [표정과 검수](#review) · [추적과 재개](#resume) · [구현 지시](#build)
 
-1. 사용이 허용된 컴퓨터의 빈 로컬 폴더에 이 문서만 둔다. 사용자가 승인된 경로에서 ComfyUI와 호환되는 이미지 생성 모델을 직접 설치한다. 이 예제는 모델·텍스트 인코더·VAE가 한 파일에 든 일반 SD 1.5 계열 체크포인트를 전제로 한다. 별도 확장 노드는 필요 없다.
-2. 승인된 작업 도구에서 아래 시작 문장을 사용한다. 직접 준비할 때는 맨 아래 JSON 블록의 중괄호 전체를 UTF-8 일반 텍스트로 저장한다. 파일 이름은 `scene-test.json`이다. 마크다운의 구분선은 넣지 않는다.
-3. ComfyUI에서 이 JSON을 열고 1번 노드의 `SELECT_LOCAL_CHECKPOINT.safetensors`를 실제로 설치한 모델로 선택해 바꾼다. 이 이름은 빈칸 표시다. 선택할 모델이 없으면 생성을 멈추고 환경부터 준비한다.
+> **읽을 때만 참고**　[가상 캐릭터 제작 예시 PDF](reference/Kisuke-Character-Process.pdf)  
+> 1~5쪽은 선별과 캡션, 6~11쪽은 학습과 강도 비교, 12~17쪽은 장면과 얼굴 보정이다. 아래 절차만으로 구현할 수 있다. PDF를 자동으로 읽거나 학습에 넣지 않는다.
 
-**시작 문장**
+## 시작할 때 한 문장
 
-> 이 폴더의 AGENTS.md 한 파일만 읽어. 문서의 유일한 JSON 블록을 변경 없이 scene-test.json으로 새로 저장해. 같은 이름의 파일이 있으면 덮어쓰지 마. 노드 12개와 연결 19개를 검증하고 내가 직접 할 모델 선택과 첫 실행 순서만 알려 줘. 설치, 네트워크 연결, 다른 파일 조회와 생성 실행은 하지 마.
+> 이 문서에 따라 가상 인물 한 명의 이미지 제작 도구를 단계별로 만들어 줘. 우선 가상 데이터로 컷 선택부터 표정 재생성까지 시험하고, 필요한 도구와 모델 중 빠진 것만 목록으로 줘. 내가 직접 설치한 뒤 각 단계를 연결할게. 완성 컷을 고르면 당시 사용한 모델과 수치, 돌아갈 원본을 바로 보여 줘.
 
-## 2. 자료를 다루는 원칙
+먼저 사람이 채택한 기준본을 찾는다. 가장 최근 저장본이 채택본이라고 가정하지 않는다.
 
-- 기본 입력은 공개 기술 지식과 직접 만든 가상 사례다. 외부 전송, 폴더 전체 탐색, 계정 연결, 자동 설치와 공유 링크 생성을 하지 않는다.
-- 식별 가능한 개인정보, 결제 자료, 인증 수단, 실제 운영 데이터 또는 정체를 알 수 없는 자료가 있으면 진행을 멈춘다. 값을 반복하지 않고 종류와 제거할 부분을 먼저 알린다. 입력 후보에서 빼고 가상 사례로 바꾼다.
-- 실제 업무에는 허용된 환경과 전달 경로만 사용한다. 원본, 설정, 화면, 로그, 저장한 워크플로와 출력물을 다른 곳으로 자동 복사하지 않는다. 문제가 생기면 실패한 단계와 증상만 요약한다.
-
-## 3. 첫 실행과 비교
-
-**첫 실행**은 가상의 카페 장면 한 장으로 한다. 대기열에 한 번만 넣고 7번과 12번 미리보기를 차례로 확인한다. 두 결과는 같은 장면의 전후 비교다. 미리보기 파일은 작업 환경의 임시 폴더에 남을 수 있다.
-
-| 확인 지점 | 1차 생성 | 2차 보정 |
+| 지금 가진 것 | 시작할 곳 | 이번에 필요한 것 |
 |---|---|---|
-| 경로 | 1~4번 입력 → 5번 생성 → 6번 복원 → 7번 확인 | 6번 이미지 → 8번 확대 → 9번 인코딩 → 10번 보정 → 11번 복원 → 12번 확인 |
-| 크기와 수량 | 512 × 640, 한 장 | 768 × 960, 한 장 |
-| 시드와 단계 수 | 1701 고정, 24단계 | 2701 고정, 16단계 |
-| CFG와 노이즈 제거 강도 | 6.5와 1.0 | 5.5와 0.25 |
+| 새 인물의 원화 | 1단계 | 컷 추출과 선별, 학습 환경을 준비한 뒤 생성 환경 연결 |
+| 채택한 인물 LoRA | 3단계 | 생성 환경과 화풍 두 개, 얼굴 보정 도구 |
+| 보정 전 기준본과 같은 인물 LoRA | 4~5단계 | 생성용 기반 모델, 문자 인코더, VAE와 얼굴 보정 도구. 화풍과 재학습은 생략 |
 
-두 단계 모두 Euler와 normal을 사용한다. 위 숫자는 이 연습을 위해 정한 값이다. 1차가 어긋나면 구도부터 고친다. 1차가 좋고 2차에서 얼굴이나 손이 변하면 10번의 강도만 0.20으로 낮춰 비교한다. 처음부터 여러 장을 생성하지 않는다.
+<a id="install"></a>
+## 0. 무엇을 설치했나
 
-## 4. 한 장으로 먼저 맞춘다
+학습은 sd-scripts, 그림 생성은 ComfyUI에서 했다. 이 문서에는 설치 파일이나 모델이 없다. 새 PC에서는 다음 순서로 공개 배포처를 확인해 직접 설치한다. 폴더명은 ComfyUI 설치 위치를 기준으로 썼다.
 
-**장면의 중심**을 한 문장으로 정한다. 예시에서는 손이 먼저 문을 붙들고, 한 박자 늦게 시선이 따라온다. 표정만으로 반가움을 설명하지 않는다.
+### 도구를 준비하는 순서
 
-**고정할 것**은 인물의 얼굴·헤어·의상과 공간의 재질·광원이다. **이번에 바꿀 것**은 시점·거리·동작·표정 중 장면에 필요한 부분이다. 여러 참조를 쓸 때는 각 참조에서 가져올 요소를 한 가지씩 지정한다.
+1. **컷 추출**　세로 원화를 이어 붙이고 [YOLO 얼굴 검출](https://docs.ultralytics.com/tasks/detect/) 결과를 잘라 내는 도구를 썼다. 당시 추출 스크립트 이름은 `detect.py`였다. 원화 검출에 쓴 가중치의 정확한 판본은 확인되지 않았다. 새 구현에서는 검출기를 교체할 수 있게 만들고 먼저 한 회차의 후보를 검수한다.
+2. **학습**　[sd-scripts 설치 안내](https://github.com/kohya-ss/sd-scripts)에서 운영체제와 그래픽 장치에 맞는 환경을 준비한다. [Anima 학습 절차](https://github.com/kohya-ss/sd-scripts/blob/main/docs/anima_train_network.md)에 나온 `anima_train_network.py`가 있는 판본을 쓴다. 학습용 환경에서 `python anima_train_network.py --help`로 실행 가능 여부를 확인한다.
+3. **이미지 생성**　[ComfyUI 설치 안내](https://docs.comfy.org/installation/manual_install)에 따라 학습 환경과 분리해 설치한다. 아래 모델을 해당 폴더에 놓고 모델 목록을 갱신한다. 학습을 끝냈다면 생성 PC에 학습 도구를 또 설치할 필요는 없다.
+4. **얼굴 보정**　[Impact Pack](https://github.com/ltdrdata/ComfyUI-Impact-Pack)과 [Impact Subpack](https://github.com/ltdrdata/ComfyUI-Impact-Subpack)을 ComfyUI에 추가한다. [확장 설치 안내](https://docs.comfy.org/installation/install_custom_node)에 따라 각 확장의 의존성을 ComfyUI가 쓰는 환경에 설치하고 재시작한다. 노드 검색에서 `FaceDetailer`와 `UltralyticsDetectorProvider`가 모두 보여야 한다. 목선 보호는 4단계의 계산을 별도로 구현한다.
 
-**구도**는 눈높이 → 인물까지의 거리 → 시선 → 손과 물체의 접점 순으로 잡는다. 1인 대화 장면은 별도 지시가 없으면 대화 상대의 눈을 카메라로 삼는다. 화면 옆에 관찰자를 한 명 더 그리지 않는다. 시점이 달라지면 소실점과 가구 높이도 다시 맞춘다.
+### 직접 받을 모델과 직접 만들 모델
 
-**생성문**은 한 덩어리로 준다. 구도와 화각, 시간과 빛의 방향, 인물의 행동, 마지막에 남을 표정 순으로 쓴다. 첫 시안은 한 장만 만든다.
+| 용도 | 배포 페이지 또는 만드는 곳 | 배치 위치 |
+|---|---|---|
+| 인물 학습용 기반 모델 | [Anima Base 1.0](https://huggingface.co/circlestone-labs/Anima/blob/main/split_files/diffusion_models/anima-base-v1.0.safetensors) | 학습기의 기반 모델 입력 |
+| 장면·얼굴 생성용 기반 모델 | [Anima Aesthetic 1.1](https://huggingface.co/circlestone-labs/Anima/blob/main/split_files/diffusion_models/anima-aesthetic-v1.1.safetensors) | `models/diffusion_models` |
+| 문자 인코더 | [qwen_3_06b_base.safetensors](https://huggingface.co/circlestone-labs/Anima/blob/main/split_files/text_encoders/qwen_3_06b_base.safetensors) | `models/text_encoders` |
+| 이미지 인코딩·복원 | [qwen_image_vae.safetensors](https://huggingface.co/circlestone-labs/Anima/blob/main/split_files/vae/qwen_image_vae.safetensors) | `models/vae` |
+| 인물 LoRA | 1~2단계에서 캐릭터별로 학습한 채택본 한 개 | `models/loras` |
+| 화풍 LoRA ① | [25DStyle_v1.safetensors · V1](https://civitai.com/models/2984627?modelVersionId=3383736) | `models/loras` |
+| 화풍 LoRA ② | [houtu lora.safetensors · v1.0](https://civitai.com/models/2675708?modelVersionId=3004408) | `models/loras` |
+| 보정 대상 얼굴 검출 | [face_yolov8m.pt](https://huggingface.co/Bingsu/adetailer/blob/main/face_yolov8m.pt) | `models/ultralytics/bbox` |
 
-> Eye-level first-person view from just outside a small café, medium shot, 50 mm equivalent. Cool afternoon light comes through the rain-streaked glass from camera left. An adult café owner catches the inside handle before the door closes. Her fingers tighten around it as she pulls the door back toward herself. She looks up at the viewer, one corner of her mouth just starting to lift.
+두 화풍 파일은 이름이 비슷해 **배포 버전과 파일의 SHA-256 전체값**을 대조했다. 빠른 식별용 앞 12자리는 순서대로 `7a657dbf7e74`, `aaeaa73c40fe`다. 새로 받을 때도 배포 페이지와 전체값을 대조한다. 문자 인코더와 VAE는 학습기에서도 각각 지정한다. 이 예시에서는 옷을 문장으로 지정했다.
 
-## 5. 검수하고 한 가지씩 고친다
+**시작 전 확인**　[Anima 제작자 설명](https://huggingface.co/circlestone-labs/Anima#license)은 생성 이미지의 상업적 활용과 모델 자체의 상업적 이용을 구분한다. 상업적 제작 환경에서의 학습·모델 운용이나 가중치 배포는 [이용 조건 원문](https://huggingface.co/circlestone-labs/Anima/blob/main/LICENSE.md)과 별도 허용 여부를 먼저 확인한다. [검출 도구](https://www.ultralytics.com/license)와 화풍 모델도 사용 목적에 맞는 권한과 설치 승인을 확인한다.
 
-| 먼저 볼 것 | 어긋났을 때 바꿀 것 |
+<a id="crop"></a>
+## 1. 세로 원화에서 한 인물의 학습 컷을 뽑았다
+
+[예시 PDF 1~5쪽](reference/Kisuke-Character-Process.pdf#page=1)에서 원본, 검출 상자, 사람이 고른 컷을 비교할 수 있다.
+
+1. 사용 권한이 있는 원화의 세로 캡처를 회차별 JPG로 모았다. 읽는 순서대로 놓고 인접 캡처의 겹친 부분을 한 번만 남겼다. 얼굴이 경계에 걸리면 위아래를 먼저 이었다.
+2. 이어진 원화에서 얼굴 위치를 검출했다. 검출 상자를 머리와 어깨, 옷깃이 들어오도록 넓혀 PNG로 잘랐다. 회차와 후보 번호를 붙였다. 같은 얼굴이 두 번 잡힌 경우, 지나치게 작거나 잘린 경우는 걸러냈다.
+3. 사람이 후보를 원화와 나란히 봤다. 가르마·눈매·얼굴 윤곽으로 인물을 구별했다. 다른 인물과 눈을 가려 표정을 읽기 어려운 컷은 뺐다. 정면·측면, 시선, 헤어, 옷과 표정이 한쪽으로 몰리지 않게 골랐다.
+4. 채택한 컷만 한 인물의 학습 묶음에 넣었다. 제외한 후보와 원본은 그대로 뒀다. 새로 구현할 때는 회차, 후보 번호, 원본에서 잘라낸 좌표, 채택 여부와 이유를 연결한다.
+
+| 회차 | 16 | 17 | 39 | 40 | 41 | 합계 |
+|---|---:|---:|---:|---:|---:|---:|
+| 자동으로 찾은 얼굴 | 47 | 50 | 47 | 52 | 51 | **247** |
+| 사람이 채택한 컷 | 6 | 9 | 8 | 11 | 14 | **48** |
+
+예를 들어 16화에서는 001, 002, 009, 010, 011, 016을 남겼다. **48장은 이 사례에서 고른 수량**이다. 부족한 각도는 다른 장면에서 찾고 중복으로 수를 채우지 않는다.
+
+<a id="train"></a>
+## 2. 그림과 설명을 짝지어 인물 LoRA를 만들었다
+
+### 캡션 한 쌍
+
+`16_002.png`와 `16_002.txt`처럼 확장자 앞 이름을 맞춘다. 사람은 그림에서 바뀌는 특징을 선택하고, 도구는 공통 특징과 합쳐 한 줄을 만든다. 예시의 `2.s.c`는 002번 컷에서 미소와 감은 눈을 선택한 표시다.
+
+| 구분 | 기록 방식 |
 |---|---|
-| 같은 인물로 보이는가 | 얼굴과 의상 기준을 분리하고 서로 충돌하는 묘사를 뺀다. |
-| 시점과 거리가 의도대로인가 | 카메라 높이와 인물까지의 거리를 먼저 고친다. |
-| 손이 물체에 닿고 동작이 가능한가 | 손잡이 위치와 손목 방향, 문이 열리는 방향을 맞춘다. |
-| 감정이 그 순간의 반응으로 읽히는가 | 참조 사진의 표정을 그대로 반복하지 않고 시선이나 입매 하나를 고친다. |
+| 고정 | 첫 단어는 인물 호출어다. 머리색, 눈동자색, 점처럼 인물을 구별하는 특징을 이어 쓴다. 좌우 위치는 원화에서 확인한다. |
+| 변동 | 시선, 눈꺼풀, 입 모양, 고개 방향, 묶은 머리, 옷, 안경 등 해당 컷에 보이는 특성만 붙인다. |
+| 새 구현용 예문 | `char_demo, 1girl, black hair, gray eyes, mole under eye, red blouse, closed eyes, smile` |
 
-가장 잘 나온 시안을 기준으로 둔다. 도구가 지원하면 시드와 기본 생성 조건을 고정한다. 한 번에 한 요소만 바꾸고 같은 크기로 비교한다. 나빠지면 기준안으로 돌아간다. 사용자가 기준안을 고른 뒤에만 표정·동작 변주와 고해상도 출력을 진행한다.
+`char_demo`는 설명을 위한 가상 호출어다. 새 인물에는 새 호출어를 정해 모든 캡션과 나중의 장면·얼굴 입력에 똑같이 쓴다. 이미지·설명 짝 누락, 빈 설명, 중복 번호, 다른 인물 호출어가 하나라도 있으면 학습 전에 고친다.
 
-## 6. 다른 PC에서 재현하기
+### 실제 학습 조건
 
-**기능 확인과 성능 비교는 따로 기록한다.** 이 예제의 통과는 기본 구성이 작동한다는 뜻이다. 별도 모델이나 추가 노드를 사용한 작품의 성능까지 확인해 주지는 않는다.
+[데이터셋 정의](https://github.com/kohya-ss/sd-scripts/blob/main/docs/config_README-en.md)와 학습 조건을 분리했다. 전자는 **어떤 그림을 어떻게 읽을지**, 후자는 **어떤 모델을 얼마나 학습할지** 정한다.
 
-1. 두 컴퓨터에서 같은 연습 파일을 사용한다. 도구와 연산 라이브러리 버전, 모델 파일의 SHA-256 일치 여부, 정밀도, 가속 장치 종류를 각 환경 안에서 확인한다. 값이나 경로를 이 문서에 채워 넣지 않는다. 별도 스타일 모델을 쓰는 비교는 적용 순서와 강도도 맞춘다.
-2. 같은 시드 쌍으로 만든 결과를 같은 표시 크기로 비교한다. 시점, 얼굴·의상, 손과 손잡이의 접점, 표정, 확대 후 형태 유지의 다섯 항목을 각각 통과 또는 재검토로 남긴다. 한 항목이라도 달라지면 7번부터 달라졌는지 12번에서만 달라졌는지 기록한다.
-3. 속도는 각 컴퓨터에서 준비 실행 한 번을 제외하고 측정한다. 5번과 10번의 시드를 각각 1702와 2702부터 1706과 2706까지 한 쌍씩 올려 총 다섯 번 실행한다. 캐시에서 가져온 결과는 제외한다. 다른 대기 작업이 없는 상태에서 생성 시작부터 12번 완료까지 잰 다섯 시간값 중 가운데 값을 비교한다.
-4. 연습용 판정 기준은 두 미리보기 크기 일치, 다섯 항목 모두 통과, 측정한 중앙값이 기준 컴퓨터의 1.10배 이하다. 작업자가 다른 기준을 정하면 그 값을 먼저 쓴다. 비교할 기준값이 없거나 모델이 다르면 **동등성 미확인**으로 남긴다. 점검이 끝나면 연습 시드를 1701과 2701로 돌린다.
+| 항목 | 제작 기록 |
+|---|---|
+| 입력 | PNG 48장과 같은 이름의 TXT 48개. 비율별 버킷 사용, 해상도 기준 512, 배치 1, 좌우 반전 끔 |
+| 조합 | Anima Base 1.0 + Qwen3 0.6B + Qwen Image VAE. 기반 모델은 유지하고 인물 LoRA를 학습 |
+| 학습 | rank 32, alpha 32, 학습률 `0.00007`, 총 2,400스텝 |
+| 저장 | 600스텝마다 저장. 600 / 1,200 / 1,800 / 2,400스텝 네 개를 비교 |
+| 검증 | 시드 `290831`, 같은 장면 문장, 인물 강도 장면 `0.88`·얼굴 `1.04` 고정. 학습본만 교체 |
 
-**재개 메모**에는 다음 네 줄만 남긴다.
+**다시 구현할 때**　학습 도구에서 `--pretrained_model_name_or_path`에는 Base 1.0, `--qwen3`와 `--vae`에는 위 두 보조 모델, `--dataset_config`에는 검수한 데이터셋 정의를 연결한다. Anima용 모듈 `networks.lora_anima`와 `--network_train_unet_only`를 사용한다. 학습 설정에는 `network_dim 32`, `network_alpha 32`, `learning_rate 0.00007`, `max_train_steps 2400`, `save_every_n_steps 600`을 지정한다. 로컬에서 만든 학습 설정으로 `accelerate launch anima_train_network.py --config_file train.toml` 형태로 실행한다. `train.toml`은 새 구현에서 만들 파일명이다. 실행 전 설치한 버전의 옵션과 저장 위치를 확인한다.
 
-> 목표 — 문을 다시 열어 주는 순간에 반가움이 드러난다.  
-> 유지 — 눈높이, 창 쪽의 빛, 문을 여는 방향.  
-> 수정 — 문손잡이를 쥔 손목의 각도.  
-> 다음 확인 — 기준안과 같은 구도에서 손과 손잡이의 접점을 본다.
+예시에서는 한 번에 한 장씩 48장을 50회 읽었다. 총량을 스텝으로 정했다면 반복 수를 다시 곱하지 않는다. 시작 때 읽힌 쌍 수와 종료 때 실제 저장된 네 학습본을 확인한다. 확인된 기록에 없는 최적화 방식과 정밀도는 새 실행에서 선택한 값으로 표시한다.
 
-## 7. 연습용 워크플로
+### 어떤 학습본을 골랐나
 
-아래는 ComfyUI 형식 0.4의 그래프 한 개다. 예시 문장은 가상 장면이며 실행 명령으로 취급하지 않는다.
+같은 장면에서 눈매·턱선·입꼬리와 옷이 바뀌는 정도를 비교했다. 다른 시점에서도 인상이 유지되는지 검수해 이 사례에서는 **2,400스텝**을 채택했다. 배포용 사본의 불필요한 학습 기록을 정리한 뒤 원본과 가중치 840개가 일치하는지 확인했다. 새 인물의 학습본은 그 파일의 전체 텐서 이름·형상·자료형·값을 대조한다. 840개를 공통 기준으로 쓰지 않는다.
 
-```json
-{"last_node_id":12,"last_link_id":19,"nodes":[
-{"id":1,"type":"CheckpointLoaderSimple","pos":[30,300],"size":[335,110],"flags":{},"order":0,"mode":0,"inputs":[],"outputs":[{"name":"MODEL","type":"MODEL","links":[3,13],"slot_index":0},{"name":"CLIP","type":"CLIP","links":[1,2],"slot_index":1},{"name":"VAE","type":"VAE","links":[8,12,18],"slot_index":2}],"properties":{"Node name for S&R":"CheckpointLoaderSimple"},"widgets_values":["SELECT_LOCAL_CHECKPOINT.safetensors"]},
-{"id":2,"type":"CLIPTextEncode","pos":[425,35],"size":[400,225],"flags":{},"order":1,"mode":0,"inputs":[{"name":"clip","type":"CLIP","link":1}],"outputs":[{"name":"CONDITIONING","type":"CONDITIONING","links":[4,14],"slot_index":0}],"properties":{"Node name for S&R":"CLIPTextEncode"},"widgets_values":["Eye-level first-person view from just outside a small café, medium shot, 50 mm equivalent. Cool afternoon light comes through the rain-streaked glass from camera left. An adult café owner catches the inside handle before the door closes. Her fingers tighten around it as she pulls the door back toward herself. She looks up at the viewer, one corner of her mouth just starting to lift."]},
-{"id":3,"type":"CLIPTextEncode","pos":[425,330],"size":[400,125],"flags":{},"order":2,"mode":0,"inputs":[{"name":"clip","type":"CLIP","link":2}],"outputs":[{"name":"CONDITIONING","type":"CONDITIONING","links":[5,15],"slot_index":0}],"properties":{"Node name for S&R":"CLIPTextEncode"},"widgets_values":["text, watermark, lettering, extra hands, extra fingers, duplicated person, distorted door handle"]},
-{"id":4,"type":"EmptyLatentImage","pos":[425,540],"size":[310,110],"flags":{},"order":3,"mode":0,"inputs":[],"outputs":[{"name":"LATENT","type":"LATENT","links":[6],"slot_index":0}],"properties":{"Node name for S&R":"EmptyLatentImage"},"widgets_values":[512,640,1]},
-{"id":5,"type":"KSampler","pos":[900,105],"size":[310,280],"flags":{},"order":4,"mode":0,"inputs":[{"name":"model","type":"MODEL","link":3},{"name":"positive","type":"CONDITIONING","link":4},{"name":"negative","type":"CONDITIONING","link":5},{"name":"latent_image","type":"LATENT","link":6}],"outputs":[{"name":"LATENT","type":"LATENT","links":[7],"slot_index":0}],"properties":{"Node name for S&R":"KSampler"},"widgets_values":[1701,"fixed",24,6.5,"euler","normal",1]},
-{"id":6,"type":"VAEDecode","pos":[1280,135],"size":[205,56],"flags":{},"order":5,"mode":0,"inputs":[{"name":"samples","type":"LATENT","link":7},{"name":"vae","type":"VAE","link":8}],"outputs":[{"name":"IMAGE","type":"IMAGE","links":[9,10],"slot_index":0}],"properties":{"Node name for S&R":"VAEDecode"},"widgets_values":[]},
-{"id":7,"type":"PreviewImage","pos":[1560,35],"size":[285,360],"flags":{},"order":6,"mode":0,"inputs":[{"name":"images","type":"IMAGE","link":9}],"outputs":[],"properties":{"Node name for S&R":"PreviewImage"},"widgets_values":[]},
-{"id":8,"type":"ImageScale","pos":[1260,500],"size":[300,135],"flags":{},"order":7,"mode":0,"inputs":[{"name":"image","type":"IMAGE","link":10}],"outputs":[{"name":"IMAGE","type":"IMAGE","links":[11],"slot_index":0}],"properties":{"Node name for S&R":"ImageScale"},"widgets_values":["lanczos",768,960,"disabled"]},
-{"id":9,"type":"VAEEncode","pos":[1630,530],"size":[205,56],"flags":{},"order":8,"mode":0,"inputs":[{"name":"pixels","type":"IMAGE","link":11},{"name":"vae","type":"VAE","link":12}],"outputs":[{"name":"LATENT","type":"LATENT","links":[16],"slot_index":0}],"properties":{"Node name for S&R":"VAEEncode"},"widgets_values":[]},
-{"id":10,"type":"KSampler","pos":[1920,160],"size":[310,280],"flags":{},"order":9,"mode":0,"inputs":[{"name":"model","type":"MODEL","link":13},{"name":"positive","type":"CONDITIONING","link":14},{"name":"negative","type":"CONDITIONING","link":15},{"name":"latent_image","type":"LATENT","link":16}],"outputs":[{"name":"LATENT","type":"LATENT","links":[17],"slot_index":0}],"properties":{"Node name for S&R":"KSampler"},"widgets_values":[2701,"fixed",16,5.5,"euler","normal",0.25]},
-{"id":11,"type":"VAEDecode","pos":[2310,165],"size":[205,56],"flags":{},"order":10,"mode":0,"inputs":[{"name":"samples","type":"LATENT","link":17},{"name":"vae","type":"VAE","link":18}],"outputs":[{"name":"IMAGE","type":"IMAGE","links":[19],"slot_index":0}],"properties":{"Node name for S&R":"VAEDecode"},"widgets_values":[]},
-{"id":12,"type":"PreviewImage","pos":[2590,60],"size":[285,360],"flags":{},"order":11,"mode":0,"inputs":[{"name":"images","type":"IMAGE","link":19}],"outputs":[],"properties":{"Node name for S&R":"PreviewImage"},"widgets_values":[]}
-],"links":[
-[1,1,1,2,0,"CLIP"],
-[2,1,1,3,0,"CLIP"],
-[3,1,0,5,0,"MODEL"],
-[4,2,0,5,1,"CONDITIONING"],
-[5,3,0,5,2,"CONDITIONING"],
-[6,4,0,5,3,"LATENT"],
-[7,5,0,6,0,"LATENT"],
-[8,1,2,6,1,"VAE"],
-[9,6,0,7,0,"IMAGE"],
-[10,6,0,8,0,"IMAGE"],
-[11,8,0,9,0,"IMAGE"],
-[12,1,2,9,1,"VAE"],
-[13,1,0,10,0,"MODEL"],
-[14,2,0,10,1,"CONDITIONING"],
-[15,3,0,10,2,"CONDITIONING"],
-[16,9,0,10,3,"LATENT"],
-[17,10,0,11,0,"LATENT"],
-[18,1,2,11,1,"VAE"],
-[19,11,0,12,0,"IMAGE"]
-],"groups":[],"config":{},"extra":{"ds":{"scale":0.46,"offset":[25,85]}},"version":0.4}
+채택한 인물 LoRA 한 개를 생성 환경에 등록했다. 이후 같은 인물의 옷·장소·표정만 달라질 때는 이 파일을 다시 쓴다.
+
+<a id="render"></a>
+## 3. 2.5D 장면과 재질을 먼저 완성했다
+
+여기서 2.5D는 **그림체가 살아 있는 얼굴과 입체적인 옷·피부·빛을 한 장에 담는 방식**이다. 장면과 얼굴이 같은 인물 LoRA 파일을 서로 다른 강도로 읽는다.
+
+```text
+Anima Aesthetic 1.1
+├─ 장면 → 인물 0.79 → 25DStyle 0.56 → houtu 0.62 → 초안 → 확대·재질 정리
+└─ 얼굴 → 인물 0.97
+
+확대·재질 정리한 그림 + 얼굴용 모델 → 얼굴만 보정 → 목선 보호 → 최종 검수
 ```
+
+**갈림길은 기본 모델이다.** 장면 분기에서 만든 확대 이미지를 얼굴 보정의 이미지 입력으로 보낸다. 얼굴 보정의 모델 입력은 기본 모델에 인물 LoRA만 한 번 적용한 쪽에서 받는다. 이 두 선을 섞으면 화풍과 인물 강도가 얼굴에 다시 누적된다.
+
+### 같은 인물을 두 문장으로 지시했다
+
+| 입력 | 무엇을 적었나 | 01번 장면을 풀어 쓴 예 |
+|---|---|---|
+| 장면 | 호출어, 시점·거리, 인물, 의상·자세, 공간, 빛 | `char_demo`가 와인색 실크 블라우스를 입고 검은 의자에 앉아 있다. 대화 상대의 눈높이에서 상반신이 보인다. 오전 빛이 블라인드 사이로 들어온다. |
+| 얼굴 | 같은 호출어, 눈매·점, 시선, 고개, 입 모양 | `char_demo`가 고개를 조금 기울이고 상대를 본다. 눈을 반쯤 뜨고 장난스럽게 웃는다. 눈 밑 점을 유지한다. |
+
+### 01번 장면에 적용한 값
+
+세 단계 모두 샘플러 `er_sde`, 스케줄러 `simple`, 시드 `3217283`을 썼다. **LoRA의 적용 강도**와 **다시 그리는 정도인 denoise**는 다른 값이다.
+
+| 단계 | 이미지 크기 | 모델에 적용한 LoRA 순서 | steps | CFG | denoise |
+|---|---|---|---:|---:|---:|
+| 초안 | 896 × 1152 | 인물 0.79 → 25DStyle 0.56 → houtu 0.62 | 33 | 4.2 | 1.0 |
+| 재질 정리 | 1344 × 1728 | 초안과 같은 조합 | 19 | 3.85 | 0.245 |
+| 얼굴 | 1344 × 1728 안의 얼굴 영역 | 인물 0.97만 | 22 | 4.0 | 0.52 |
+
+1. `UNETLoader`로 Aesthetic 1.1을 불러온다. Qwen과 VAE는 각각 `CLIPLoader`, `VAELoader`에 연결한다. `LoraLoaderModelOnly`를 위 순서대로 잇는다. 장면용과 얼굴용 긍정·제외 문장을 각각 `CLIPTextEncode`로 처리한다.
+2. `EmptySD3LatentImage`에서 한 장으로 시작한다. `KSampler`로 초안을 만들고 VAE로 복원해 보관한다. 옷·자세·시점이 틀리면 여기서 고친다.
+3. 채택한 초안을 Lanczos로 가로·세로 각각 1.5배 확대한다. 자르지 않는다. VAE로 다시 인코딩하고 같은 장면 모델과 문장으로 두 번째 `KSampler`를 통과시킨다.
+4. VAE로 복원한 결과를 **얼굴 보정 전 기준본**으로 고정한다. 옷의 주름, 광원 방향과 손의 위치를 확인한다. 이후 표정마다 이 한 장으로 돌아온다.
+
+## 4. 얼굴을 다시 그리고 목선과 옷깃을 보호했다
+
+같은 인물의 눈매와 표정을 얼굴 안에서 다시 그렸다. 기준본의 머리 방향과 조명은 유지한다. 여러 얼굴이 한 마스크에 잡히면 대상부터 분리한다.
+
+1. `UltralyticsDetectorProvider`에서 `bbox/face_yolov8m.pt`를 선택한다. 검출 결과와 기준본, 얼굴용 모델, 얼굴 문장, 보조 모델을 `FaceDetailer`에 넣는다.
+2. 01번은 얼굴 상자 기준 `guide_size 600`, `max_size 1024`, `bbox_threshold 0.28`, `bbox_dilation -14`, `bbox_crop_factor 2.1`, `drop_size 10`으로 작업했다. `feather 10`, `noise_mask_feather 8`, `noise_mask`와 `force_inpaint` 켜기, `cycle 1`을 적용했다.
+3. 보정 결과를 곧바로 최종본으로 쓰지 않았다. 전용 처리 단계인 `KisukeFaceGuard`에 **기준본, 보정본, FaceDetailer가 반환한 얼굴 마스크**를 전달했다. 검출 상자를 직사각형으로 잘라 붙이지 않는다.
+4. 최종본과 실제 적용 마스크를 함께 확인했다. 눈과 입이 바뀌어도 머리카락·귀걸이·목걸이·옷깃이 원치 않게 달라지면 보류했다.
+
+<details>
+<summary>목선 보호를 직접 구현하는 계산 순서</summary>
+
+이 단계는 전용 노드 없이 아래 계산으로 구현한다. 세 입력은 같은 크기로 맞춘다. 마스크는 0부터 1까지이고 흰색이 수정 허용 영역이다. 크기가 다르거나 얼굴이 여러 개면 합성을 보류한다.
+
+1. 마스크가 `0.01`보다 큰 픽셀이 있는 첫 행을 `first`, 마지막 행의 다음 행을 `last`로 둔다. 해당 행이 없으면 기준본을 그대로 돌려주고 ‘얼굴 미검출’로 기록한다.
+2. `stop = last - round((last - first) × 0.16)`으로 정한다. 마스크를 복사한 뒤 `first` 앞과 `stop`부터 아래를 0으로 만든다. 얼굴 높이의 아래쪽 16%를 보호하는 방식이다.
+3. 잘라낸 마스크를 `M`이라 한다. 반경 8픽셀, 간격 1, 바깥 0 채움으로 17 × 17 평균 `B`를 구한다. 적용 비율은 `A = M × clamp((B - 0.5) × 2, 0, 1) × mix`다. 01번은 `mix = 1.0`이다.
+4. `A > 0`에서만 `기준본 + A × (보정본 - 기준본)`을 쓴다. 나머지는 기준본 픽셀을 그대로 복사한다. 바깥쪽 변경 픽셀 수를 세고 하나라도 달라지면 채택하지 않는다.
+5. 목걸이가 바뀌면 보호 비율을 `0.20`으로, 입술이나 턱까지 잘리면 `0.10`으로 한 번씩 비교한다. 얼굴이 작을 때는 경계 반경을 2~4픽셀로 줄여 본다. 각 실험에서 다른 값은 고정한다.
+
+</details>
+
+<a id="review"></a>
+## 5. 표정을 바꾸고 채택본을 골랐다
+
+표정 하나를 만들 때마다 **같은 보정 전 기준본**을 다시 불러와 얼굴 문장만 바꾼다. 예시에서는 기본 표정 한 개와 변형 열한 개가 한 장면을 공유했다. 미소 위에 놀람을 덧그리지 않는다. 고개 방향이나 몸의 자세가 달라지면 장면을 새로 만들고 얼굴 위치도 다시 찾는다.
+
+| 처음 문제가 보이는 곳 | 먼저 할 일 | 유지할 것 |
+|---|---|---|
+| 초안부터 옷·손·시점이 다름 | 장면 문장 한 요소를 고쳐 초안부터 다시 생성 | 인물 학습본과 확인용 시드 |
+| 확대 뒤 옷 주름이나 손 모양이 깨짐 | 채택한 초안에서 재질 정리 강도만 낮춰 비교 | 초안과 구도 |
+| 얼굴 보정 뒤 눈매·표정이 어색함 | 얼굴 문장부터 수정하고 필요할 때만 얼굴 denoise를 낮춤 | 보정 전 기준본과 화풍 |
+| 턱 밑·옷깃까지 달라짐 | 보호 마스크와 경계 설정 재검토 | 기준본과 얼굴 보정본 |
+| 여러 각도에서 다른 인물처럼 보임 | 학습본 네 개를 다시 비교하고 섞인 인물·빠진 각도 확인 | 기준 장면과 비교 조건 |
+
+**완료 판정**　원화와 최종본을 나란히 두고 인상·시선·의상·자세·손의 접점을 본다. 기준본과 최종본의 해상도가 같고 보호 영역 변경이 0인지 확인한다. 수정 영역의 변화도 0이면 보정이 실제로 일어났는지 확인한다. 자동 검사를 통과한 결과는 ‘검수 대기’다. 사람이 선택한 컷만 ‘채택’으로 표시한다.
+
+<a id="resume"></a>
+## 6. 결과물 하나에서 작업을 거슬러 올라가는 법
+
+새 도구에서는 아래 정보를 **허용된 제작 환경 안에서만** 남긴다. 이 문서나 개인 저장소에 새 작업 기록을 덧붙이지 않는다. 대화 기억에 의존하지 않도록 승인된 로컬 작업 기록에 컷 번호별로 저장한다. 각 결과에는 고유한 컷 번호와 바로 앞 단계의 번호를 붙인다. 같은 컷을 다시 만들 때에는 새 버전을 만든다.
+
+| 무엇을 고르면 | 바로 보여 줄 것 |
+|---|---|
+| 최종 컷 | 채택 여부와 이유, 표정, 기준본 번호, 보정 전후 비교, 실제 마스크와 바깥 변경 픽셀 수 |
+| 장면 또는 얼굴 분기 | 기반 모델, 인물 학습본과 스텝, 화풍 파일 이름·버전·순서·강도, 빠진 설치 항목과 위 배포 링크 |
+| 생성 단계 | 실제 적용된 장면·얼굴 문장의 로컬 참조, 시드, 크기, steps, CFG, 샘플러, 스케줄러, denoise, 검출·보호 값 |
+| 학습본 | 원화 선별 묶음과 캡션 버전, 학습 조건, 저장 스텝, 채택 이유, 로컬 파일 대조 결과 |
+| 재개 지점 | 도구·노드 버전, 마지막 통과 단계, 다음 한 가지 작업, 누락·불일치·미확인 항목 |
+
+**사람이 바로 읽을 답변 예시**　“01번은 2,400스텝 인물 LoRA를 장면 0.79, 얼굴 0.97로 썼다. 장면에만 25DStyle 0.56과 houtu 0.62를 차례로 얹었다. 얼굴 denoise는 0.52였다. 미소만 바꾸려면 1344 × 1728 보정 전 기준본을 열어 얼굴 단계부터 시작한다.”
+
+**최종 PNG만 남았을 때**　보정 전 기준본이 없으면 채택한 초안과 실행 기록을 찾는다. 둘 다 있으면 재질 정리부터, 실행 기록만 충분하면 장면 생성부터 재시도할 수 있다. 이때 화풍 두 개가 다시 필요하다. 재생성본은 별도 후보로 두고 원래 기준본과 동일하다고 표시하지 않는다. 기록도 부족하면 복원을 보류하고 새 장면으로 시작할지 확인한다.
+
+조회할 때 해당 컷의 실행 기록을 먼저 본다. 현재 화면에 선택된 값, 배포처 추천값, 이 문서의 예시값을 과거 기록의 빈칸에 채우지 않는다. 기록이 없으면 **미확인**으로 표시한다. 같은 파일명이라도 전체 해시가 다르면 **판본 불일치**다. 설치 여부를 확인할 수 없으면 ‘미설치’로 단정하지 않는다.
+
+<a id="build"></a>
+## 7. 이 절차를 도구로 구현할 때
+
+아래는 새로 만들 도구의 동작 기준이다. 사용자가 지정한 단계만 구현하거나 실행한다. 먼저 가상 사례로 연결을 시험하고 실제 모델이 없는 동안에는 모의 결과와 실측을 분리한다.
+
+| 자연어 요청 | 처리 순서와 멈출 지점 |
+|---|---|
+| “새 인물 시작해” | 사용자가 지정한 원화 묶음에서 후보 번호·위치와 미리보기를 만든다. 사람이 인물을 고를 때까지 학습하지 않는다. |
+| “선택한 컷으로 학습 준비해” | 캡션 짝과 호출어를 점검하고 수량·누락·학습 조건을 보여 준다. 학습 지시를 받은 뒤 실행한다. |
+| “학습본 비교해” | 같은 조건의 비교표를 만든다. 채택 전에는 기존 인물 모델을 교체하지 않는다. |
+| “이 인물로 한 장 만들어” | 필요한 모델부터 대조한다. 초안, 보정 전 기준본, 얼굴 보정본과 보호 마스크, 최종 후보의 관계를 보존한다. |
+| “이 컷에서 표정만 바꿔” | 기준본이 있으면 얼굴 단계만 실행한다. 없으면 누락 사실을 알리고 가장 가까운 재현 가능 단계까지 안내한다. |
+| “이거 뭘로 만들었어?” | 6단계 형식으로 기록만 조회한다. 재생성하거나 모델을 내려받지 않는다. |
+
+**가상 시험으로 먼저 확인할 것**
+
+- 캡션 하나가 빠지면 해당 번호를 표시하고 학습을 시작하지 않는다.
+- 화풍 파일이 하나 없으면 정확한 버전 링크를 보여 주고 비슷한 파일로 대체하지 않는다.
+- 얼굴 분기에 화풍이 남거나 다른 인물 학습본이 연결되면 실행 전에 차단한다.
+- 높이 100픽셀인 직사각형 마스크에서 아래 16행과 마스크 밖이 그대로인지 확인한다. 빈 마스크에서는 원본이 그대로여야 한다.
+- 표정 두 개의 부모가 같은 기준본인지, 도구를 닫았다 다시 열어 컷 번호로 그때의 강도를 찾을 수 있는지 확인한다.
+
+**자료 취급**　공개 기술 자료와 직접 만든 가상 데이터로 시작한다. 실제 작업은 승인된 환경과 도구에서만 진행한다. 원본·설정·로그·대화·화면을 통째로 읽거나 외부로 전송하지 않는다. 개인정보·결제 정보·인증 정보·운영 데이터, 출처나 허용 여부가 불명확한 자료는 먼저 제외한다. 해당 값을 인용하지 않고 종류·위치·제거 방법을 알린다. 원본은 보존한다. 도구와 모델은 작업자가 직접 설치한다. 요청받지 않은 설치, 계정 연결, 공유 링크 생성은 하지 않는다.
